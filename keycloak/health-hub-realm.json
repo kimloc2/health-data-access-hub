@@ -1,0 +1,57 @@
+{
+  "realm": "health-hub",
+  "enabled": true,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "researcher", "description": "Can submit data access applications" },
+      { "name": "case_officer", "description": "Can approve or reject applications" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "hub-cli",
+      "name": "Local test client (scripts and Postman)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "audience-access-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "access-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "researcher1",
+      "enabled": true,
+      "email": "researcher1@example.test",
+      "emailVerified": true,
+      "firstName": "Rita",
+      "lastName": "Researcher",
+      "credentials": [ { "type": "password", "value": "researcher1", "temporary": false } ],
+      "realmRoles": [ "researcher" ]
+    },
+    {
+      "username": "officer1",
+      "enabled": true,
+      "email": "officer1@example.test",
+      "emailVerified": true,
+      "firstName": "Oscar",
+      "lastName": "Officer",
+      "credentials": [ { "type": "password", "value": "officer1", "temporary": false } ],
+      "realmRoles": [ "case_officer" ]
+    }
+  ]
+}
