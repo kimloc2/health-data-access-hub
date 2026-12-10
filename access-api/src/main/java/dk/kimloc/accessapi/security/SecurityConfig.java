@@ -31,8 +31,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/error").permitAll()
                 // Only researchers may submit applications (least privilege)
                 .requestMatchers(HttpMethod.POST, "/applications").hasRole("researcher")
-                // Everything else requires a valid token
-                .anyRequest().authenticated());
+                // Nye endpoints skal have en eksplicit adgangsregel.
+                .anyRequest().denyAll());
 
         // Validate incoming JWTs (signature, issuer, audience, expiry) and apply our role mapping
         http.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)));

@@ -2,6 +2,9 @@
 # Requires: docker compose up (Postgres, Keycloak, Kafka) and access-api running on port 8080.
 # Run: powershell -ExecutionPolicy Bypass -File .\scripts\test-skeleton.ps1
 
+$ErrorActionPreference = 'Stop'
+$script:failedTests = 0
+
 # Addresses of Keycloak's token endpoint and of the API
 $tokenUrl = "http://localhost:8180/realms/health-hub/protocol/openid-connect/token"
 $apiUrl = "http://localhost:8080"
@@ -18,7 +21,7 @@ function Get-Token($userName, $password) {
         password   = $password
     }
     # POST the form and return only the access token
-    $result = Invoke-RestMethod -Method Post -Uri $tokenUrl -Body $form
+    $result = Invoke-RestMethod -Method Post -Uri $tokenUrl -Body $form -TimeoutSec 15
     return $result.access_token
 }
 
@@ -30,11 +33,14 @@ function Get-StatusCode($method, $url, $token, $body) {
         $headers["Authorization"] = "Bearer $token"
     }
     try {
-        $response = Invoke-WebRequest -Method $method -Uri $url -Headers $headers -Body $body -ContentType "application/json" -UseBasicParsing
+        $response = Invoke-WebRequest -Method $method -Uri $url -Headers $headers -Body $body -ContentType "application/json" -UseBasicParsing -TimeoutSec 15
         return [int]$response.StatusCode
     }
     catch {
         # PowerShell throws on 4xx/5xx; read the status code from the error
+        if ($null -eq $_.Exception.Response) {
+            throw
+        }
         return [int]$_.Exception.Response.StatusCode
     }
 }
@@ -45,6 +51,7 @@ function Test-Result($testId, $description, $expected, $actual) {
         Write-Host "PASS $testId $description (expected $expected, got $actual)" -ForegroundColor Green
     }
     else {
+        $script:failedTests += 1
         Write-Host "FAIL $testId $description (expected $expected, got $actual)" -ForegroundColor Red
     }
 }
@@ -76,6 +83,18 @@ Test-Result "T4" "Submit empty purpose" 400 (Get-StatusCode "Post" "$apiUrl/appl
 # T5: researcher with valid body -> 201 Created
 Test-Result "T5" "Submit as researcher" 201 (Get-StatusCode "Post" "$apiUrl/applications" $researcherToken $validBody)
 
+# T6: a valid token must not unlock an unlisted endpoint.
+Test-Result "T6" "Unlisted endpoint with valid token" 403 (Get-StatusCode "Get" "$apiUrl/applications" $researcherToken $null)
+
+# T7: malformed bearer token must be rejected.
+Test-Result "T7" "Invalid bearer token" 401 (Get-StatusCode "Post" "$apiUrl/applications" "not-a-jwt" $validBody)
+
 # Reminder of the end-to-end check that this script cannot see
 Write-Host ""
 Write-Host "Now check: the access-api window should log 'Published event' and 'Received event'."
+if ($script:failedTests -gt 0) {
+    Write-Host "$script:failedTests test(s) failed." -ForegroundColor Red
+    exit 1
+}
+Write-Host 'All 8 HTTP tests passed.' -ForegroundColor Green
+exit 0

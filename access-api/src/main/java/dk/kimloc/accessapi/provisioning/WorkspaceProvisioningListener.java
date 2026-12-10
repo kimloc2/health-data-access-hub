@@ -21,8 +21,8 @@ public class WorkspaceProvisioningListener {
     // (group id comes from spring.kafka.consumer.group-id)
     @KafkaListener(topics = KafkaTopicConfig.ACCESS_EVENTS_TOPIC)
     public void onAccessEvent(ConsumerRecord<String, String> record) {
-        // Log where the message came from and what it contains (no health data in this event)
-        log.info("Received event key={} partition={} offset={} payload={}",
-                record.key(), record.partition(), record.offset(), record.value());
+        // Log kun tekniske metadata; payload kan indeholde personoplysninger.
+        log.info("Received event partition={} offset={}",
+                record.partition(), record.offset());
     }
 }
