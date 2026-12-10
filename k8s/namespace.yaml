@@ -1,0 +1,7 @@
+# Separate the health hub resources from other workloads in the cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: health-hub
+  labels:
+    app.kubernetes.io/part-of: health-data-access-hub
