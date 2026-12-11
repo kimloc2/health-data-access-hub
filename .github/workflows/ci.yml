@@ -4,8 +4,10 @@ name: CI
 
 # When the pipeline runs
 on:
-  # Every push to any branch
+  # Every push to any branch (not tags: the release pipeline runs the tests itself for tags)
   push:
+    branches:
+      - "**"
   # Every pull request
   pull_request:
   # Manual start from the GitHub "Actions" tab
@@ -17,9 +19,10 @@ on:
 permissions:
   contents: read
 
-# A new push to the same branch cancels the old, now outdated run
+# A new push to the same branch cancels the old, now outdated run.
+# The workflow name is part of the key, so the release pipeline's test run never cancels a normal CI run (or the other way round).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
