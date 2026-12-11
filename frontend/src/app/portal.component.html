@@ -1,5 +1,5 @@
 <header>
-  <div class="brand"><span class="mark" aria-hidden="true">H</span><div>Health Data Access Hub<small>Forskningsportal · lokalt læringsmiljø</small></div></div>
+  <div class="brand"><span class="mark" aria-hidden="true">H</span><div>Health Data Access Hub<small>Adgangsportal · lokalt læringsmiljø</small></div></div>
   <div class="account">
     @if (signedIn()) {
       <span>{{ username() }}</span>
@@ -11,17 +11,38 @@
 </header>
 <div class="layout">
   <aside>
-    <p class="nav-label">FORSKERPORTAL</p>
-    <nav aria-label="Portal"><a href="#overview">Overblik</a><a href="#datasets">Datasæt</a><a href="#application">Ny ansøgning</a></nav>
+    <p class="nav-label">{{ officer() ? 'SAGSBEHANDLERPORTAL' : 'FORSKERPORTAL' }}</p>
+    <nav aria-label="Portal">
+      @if (officer()) {
+        <a href="#review">Ansøgninger til behandling</a>
+      } @else {
+        <a href="#overview">Overblik</a>
+        <a href="#datasets">Datasæt</a>
+        <a href="#application">Ny ansøgning</a>
+        <a href="#my-applications">Mine ansøgninger</a>
+      }
+    </nav>
     <p class="aside-note">Kun fiktive testdata. Ingen patientoplysninger.</p>
   </aside>
   <main>
+    @if (officer()) {
+      <section id="review">
+        <p class="eyebrow">SAGSBEHANDLING</p>
+        <h1>Ansøgninger til behandling</h1>
+        <p class="muted">Her skal sagsbehandlere gennemgå forskningsformål og træffe afgørelser.</p>
+        <div class="card">
+          <h2>Afventer behandling</h2>
+          <p class="notice">Funktionen er planlagt til M3. Backend har endnu ikke et endpoint til at hente ansøgninger eller registrere afgørelser.</p>
+          <p class="muted">Ingen ansøgningsliste eller godkendelsesknapper vises, før funktionerne er implementeret.</p>
+        </div>
+      </section>
+    } @else {
     <section id="overview">
       <p class="eyebrow">DATAADGANG</p>
       <h1>Forskningsansøgninger</h1>
       <p class="muted">Vælg et datasæt, beskriv dit forskningsformål og send din ansøgning.</p>
       <div class="status-row">
-        <article class="card status-card"><small>Spring Boot API</small><strong [class.up]="health() === 'UP'">{{ health() }}</strong><button class="text-button" type="button" (click)="refreshHealth()">Opdatér status</button></article>
+        <article class="card status-card"><small>Mine aktive adgange</small><strong>—</strong><span>Endnu ikke tilgængelig</span></article>
         <article class="card status-card"><small>Datasæt i demo</small><strong>2</strong><span>Lokalt katalog</span></article>
         <article class="card status-card"><small>Din adgang</small><strong>{{ signedIn() ? (researcher() ? 'Forsker' : 'Ikke forsker') : 'Gæst' }}</strong><span>Keycloak</span></article>
       </div>
@@ -59,7 +80,32 @@
         <div class="receipt" role="status"><strong>Ansøgning modtaget</strong><p>Status: {{ receipt.status }}</p><p>ID: {{ receipt.id }}</p></div>
       }
     </section>
+    <section id="my-applications" class="card">
+      <h2>Mine ansøgninger</h2>
+      @if (!signedIn()) {
+        <p class="notice">Log ind for at indsende en ansøgning.</p>
+      } @else {
+        <p class="muted">Den fulde historik og aktuelle status kræver GET /applications i M3.</p>
+        @if (result(); as receipt) {
+          <div class="receipt" role="status">
+            <strong>Seneste kvittering i denne session</strong>
+            <p>ID: {{ receipt.id }}</p>
+            <p>Status ved indsendelse: {{ receipt.status }}</p>
+          </div>
+        } @else {
+          <p>Ingen kvittering i denne session. Dette er ikke en kontrol af din ansøgningshistorik.</p>
+        }
+      }
+    </section>
+    }
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-    <footer>Version F1 · Angular / Spring Boot / Keycloak · Demo</footer>
+    <footer>
+      <span>Version F1 · Lokalt læringsmiljø</span>
+      <details>
+        <summary>Teknisk status</summary>
+        <p>API: <strong [class.up]="health() === 'UP'">{{ health() }}</strong></p>
+        <button class="text-button" type="button" (click)="refreshHealth()">Opdatér status</button>
+      </details>
+    </footer>
   </main>
 </div>

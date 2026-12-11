@@ -43,3 +43,8 @@ form button { justify-self: start; }
 footer { color: #536b7d; font-size: 12px; }
 :focus-visible { outline: 3px solid #1683b3; outline-offset: 3px; }
 @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } aside { padding: 12px 18px; } nav { display: flex; flex-wrap: wrap; } .aside-note { display: none; } main { padding: 22px 18px; } .status-row, .dataset-grid { grid-template-columns: 1fr; } header { flex-wrap: wrap; padding: 15px 18px; } }
+
+/* Keep operational diagnostics out of the researcher's primary workspace. */
+footer { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+footer details { max-width: 240px; }
+footer summary { cursor: pointer; }

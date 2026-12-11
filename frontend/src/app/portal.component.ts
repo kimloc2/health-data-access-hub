@@ -24,6 +24,7 @@ export class PortalComponent implements OnInit {
   readonly authReady = signal(false);
   readonly signedIn = signal(false);
   readonly researcher = signal(false);
+  readonly officer = signal(false);
   readonly username = signal('');
   readonly busy = signal(false);
   readonly error = signal('');
@@ -38,7 +39,9 @@ export class PortalComponent implements OnInit {
       const signedIn = await this.auth.initialize();
       this.signedIn.set(signedIn);
       this.username.set(this.auth.username());
-      this.researcher.set(this.auth.hasRole('researcher'));
+      this.researcher.set(signedIn && this.auth.hasRole('researcher'));
+      // Choose the officer view when the signed-in user has the officer role.
+      this.officer.set(signedIn && this.auth.hasRole('case_officer'));
       this.authReady.set(true);
     } catch {
       this.error.set('Keycloak kunne ikke initialiseres. Kontrollér client og port 8181.');
@@ -76,7 +79,7 @@ export class PortalComponent implements OnInit {
 
   // Prevent a second click while the first request is in flight.
   async submit(): Promise<void> {
-    if (this.busy() || !this.signedIn() || !this.researcher()) {
+    if (this.busy() || !this.signedIn() || !this.researcher() || this.officer()) {
       return;
     }
     const purpose = this.purpose.trim();
