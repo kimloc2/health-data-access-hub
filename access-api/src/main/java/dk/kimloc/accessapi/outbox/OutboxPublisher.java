@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
+import org.springframework.kafka.KafkaException;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -42,7 +43,7 @@ public class OutboxPublisher {
         // Oldest unpublished events first, max 50 per run
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT id, aggregate_id, payload::text AS payload FROM outbox_event "
-                        + "WHERE published_at IS NULL ORDER BY created_at LIMIT 50");
+                        + "WHERE published_at IS NULL ORDER BY created_at, id LIMIT 50");
 
         for (Map<String, Object> row : rows) {
 
@@ -60,9 +61,9 @@ public class OutboxPublisher {
                 // The app is shutting down: keep the interrupt flag and stop
                 Thread.currentThread().interrupt();
                 return;
-            } catch (ExecutionException | TimeoutException exception) {
+            } catch (ExecutionException | TimeoutException | KafkaException | org.apache.kafka.common.KafkaException exception) {
                 // Kafka is not reachable: the row stays unpublished and is retried next run
-                log.warn("Kafka unavailable, event {} stays in outbox: {}", eventId, exception.getMessage());
+                log.warn("Kafka send failed; event {} remains unpublished ({})", eventId, exception.getClass().getSimpleName());
                 return;
             }
 

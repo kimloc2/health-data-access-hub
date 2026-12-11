@@ -39,4 +39,18 @@ class OutboxPublisherTest {
         verify(jdbc, times(1)).update(startsWith("UPDATE outbox_event"), eq(eventId));
         verify(kafka, times(2)).send("access.events", applicationId.toString(), payload);
     }
+    @Test
+    @SuppressWarnings("unchecked")
+    void synchronousSendFailureLeavesEventUnpublished() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
+        UUID eventId = UUID.randomUUID();
+        UUID applicationId = UUID.randomUUID();
+        when(jdbc.queryForList(anyString())).thenReturn(List.of(
+                Map.of("id", eventId, "aggregate_id", applicationId, "payload", "{}")));
+        when(kafka.send("access.events", applicationId.toString(), "{}"))
+                .thenThrow(new org.springframework.kafka.KafkaException("Send failed"));
+        new OutboxPublisher(jdbc, kafka).publishPendingEvents();
+        verify(jdbc, never()).update(anyString(), eq(eventId));
+    }
 }
