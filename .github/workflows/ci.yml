@@ -50,10 +50,11 @@ jobs:
       - name: Start Postgres, Kafka and Keycloak
         run: docker compose up -d --wait postgres kafka keycloak
 
-      # The wrapper is stored without the Unix execute flag, so run it through bash
-      - name: Run tests
+      # "verify" runs the unit tests (Surefire) and the *IT integration tests (Failsafe, Testcontainers).
+      # The wrapper is stored without the Unix execute flag, so run it through bash.
+      - name: Run unit and integration tests
         working-directory: access-api
-        run: bash mvnw -B test
+        run: bash mvnw -B verify
 
       # On failure, show the container logs to make the cause visible
       - name: Show container logs on failure
