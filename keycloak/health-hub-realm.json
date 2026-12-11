@@ -4,8 +4,14 @@
   "accessTokenLifespan": 900,
   "roles": {
     "realm": [
-      { "name": "researcher", "description": "Can submit data access applications" },
-      { "name": "case_officer", "description": "Can approve or reject applications" }
+      {
+        "name": "researcher",
+        "description": "Can submit data access applications"
+      },
+      {
+        "name": "case_officer",
+        "description": "Can approve or reject applications"
+      }
     ]
   },
   "clients": [
@@ -30,6 +36,49 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "hub-portal",
+      "name": "Health Hub Angular Portal (local)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "rootUrl": "http://127.0.0.1:4200",
+      "redirectUris": [
+        "http://127.0.0.1:4200/"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:4200/"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience-access-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "access-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -40,8 +89,16 @@
       "emailVerified": true,
       "firstName": "Rita",
       "lastName": "Researcher",
-      "credentials": [ { "type": "password", "value": "researcher1", "temporary": false } ],
-      "realmRoles": [ "researcher" ]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "researcher1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "researcher"
+      ]
     },
     {
       "username": "officer1",
@@ -50,8 +107,16 @@
       "emailVerified": true,
       "firstName": "Oscar",
       "lastName": "Officer",
-      "credentials": [ { "type": "password", "value": "officer1", "temporary": false } ],
-      "realmRoles": [ "case_officer" ]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "officer1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "case_officer"
+      ]
     }
   ]
 }

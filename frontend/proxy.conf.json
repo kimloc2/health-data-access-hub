@@ -1,0 +1,10 @@
+{
+  "/applications": {
+    "target": "http://127.0.0.1:8081",
+    "secure": false
+  },
+  "/actuator/health": {
+    "target": "http://127.0.0.1:8081",
+    "secure": false
+  }
+}

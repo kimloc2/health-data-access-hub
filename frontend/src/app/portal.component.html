@@ -1,0 +1,65 @@
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true">H</span><div>Health Data Access Hub<small>Forskningsportal · lokalt læringsmiljø</small></div></div>
+  <div class="account">
+    @if (signedIn()) {
+      <span>{{ username() }}</span>
+      <button class="secondary" type="button" (click)="logout()">Log ud</button>
+    } @else {
+      <button class="secondary" type="button" [disabled]="!authReady()" (click)="login()">Log ind</button>
+    }
+  </div>
+</header>
+<div class="layout">
+  <aside>
+    <p class="nav-label">FORSKERPORTAL</p>
+    <nav aria-label="Portal"><a href="#overview">Overblik</a><a href="#datasets">Datasæt</a><a href="#application">Ny ansøgning</a></nav>
+    <p class="aside-note">Kun fiktive testdata. Ingen patientoplysninger.</p>
+  </aside>
+  <main>
+    <section id="overview">
+      <p class="eyebrow">DATAADGANG</p>
+      <h1>Forskningsansøgninger</h1>
+      <p class="muted">Vælg et datasæt, beskriv dit forskningsformål og send din ansøgning.</p>
+      <div class="status-row">
+        <article class="card status-card"><small>Spring Boot API</small><strong [class.up]="health() === 'UP'">{{ health() }}</strong><button class="text-button" type="button" (click)="refreshHealth()">Opdatér status</button></article>
+        <article class="card status-card"><small>Datasæt i demo</small><strong>2</strong><span>Lokalt katalog</span></article>
+        <article class="card status-card"><small>Din adgang</small><strong>{{ signedIn() ? (researcher() ? 'Forsker' : 'Ikke forsker') : 'Gæst' }}</strong><span>Keycloak</span></article>
+      </div>
+    </section>
+    <section id="datasets">
+      <h2>Tilgængelige datasæt</h2>
+      <p class="muted">Demokatalog baseret på databasens to testdatasæt. Endnu ikke hentet via API.</p>
+      <div class="dataset-grid">
+        @for (dataset of datasets; track dataset.id) {
+          <article class="card dataset-card">
+            <span class="tag">{{ dataset.id }}</span>
+            <h3>{{ dataset.name }}</h3>
+            <p class="muted">Kilde: {{ dataset.source }}</p>
+            <p>Fiktive, pseudonymiserede data</p>
+            <button type="button" class="outline" (click)="selectDataset(dataset.id)">Vælg datasæt</button>
+          </article>
+        }
+      </div>
+    </section>
+    <section id="application" class="card form-card">
+      <h2>Ny ansøgning</h2>
+      @if (!signedIn()) { <p class="notice">Log ind som forsker for at sende en ansøgning.</p> }
+      @if (signedIn() && !researcher()) { <p class="notice">Din konto har ikke forskerrollen. Godkendelsesfunktionen kommer senere.</p> }
+      <form (ngSubmit)="submit()">
+        <label for="dataset">Datasæt</label>
+        <select id="dataset" name="dataset" [(ngModel)]="datasetId" [disabled]="busy()">
+          @for (dataset of datasets; track dataset.id) { <option [value]="dataset.id">{{ dataset.id }} – {{ dataset.name }}</option> }
+        </select>
+        <label for="purpose">Forskningsformål</label>
+        <textarea id="purpose" name="purpose" [(ngModel)]="purpose" maxlength="1000" required rows="5" [disabled]="busy()" placeholder="Beskriv dit fiktive forskningsprojekt"></textarea>
+        <small class="muted">{{ purpose.length }} / 1000 tegn</small>
+        <button type="submit" [disabled]="!signedIn() || !researcher() || busy() || !purpose.trim()">{{ busy() ? 'Sender…' : 'Indsend ansøgning' }}</button>
+      </form>
+      @if (result(); as receipt) {
+        <div class="receipt" role="status"><strong>Ansøgning modtaget</strong><p>Status: {{ receipt.status }}</p><p>ID: {{ receipt.id }}</p></div>
+      }
+    </section>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    <footer>Version F1 · Angular / Spring Boot / Keycloak · Demo</footer>
+  </main>
+</div>
