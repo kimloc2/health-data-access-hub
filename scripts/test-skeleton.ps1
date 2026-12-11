@@ -57,9 +57,11 @@ function Test-Result($testId, $description, $expected, $actual) {
 }
 
 # Request bodies: one valid, one with an unknown dataset, one with an empty purpose
-$validBody = '{"datasetId": "LAB-2025", "purpose": "Study of kidney function trends"}'
-$unknownDatasetBody = '{"datasetId": "DOES-NOT-EXIST", "purpose": "Test"}'
-$emptyPurposeBody = '{"datasetId": "LAB-2025", "purpose": ""}'
+$periodFrom = [DateTimeOffset]::UtcNow.AddDays(1).ToString("o")
+$periodTo = [DateTimeOffset]::UtcNow.AddDays(30).ToString("o")
+$validBody = @{ datasetId = "LAB-2025"; purpose = "Study of kidney function trends"; periodFrom = $periodFrom; periodTo = $periodTo } | ConvertTo-Json -Compress
+$unknownDatasetBody = @{ datasetId = "DOES-NOT-EXIST"; purpose = "Test"; periodFrom = $periodFrom; periodTo = $periodTo } | ConvertTo-Json -Compress
+$emptyPurposeBody = @{ datasetId = "LAB-2025"; purpose = ""; periodFrom = $periodFrom; periodTo = $periodTo } | ConvertTo-Json -Compress
 
 # Tokens for the two test users
 $researcherToken = Get-Token "researcher1" "researcher1"
@@ -84,14 +86,14 @@ Test-Result "T4" "Submit empty purpose" 400 (Get-StatusCode "Post" "$apiUrl/appl
 Test-Result "T5" "Submit as researcher" 201 (Get-StatusCode "Post" "$apiUrl/applications" $researcherToken $validBody)
 
 # T6: a valid token must not unlock an unlisted endpoint.
-Test-Result "T6" "Unlisted endpoint with valid token" 403 (Get-StatusCode "Get" "$apiUrl/applications" $researcherToken $null)
+Test-Result "T6" "Unlisted endpoint with valid token" 403 (Get-StatusCode "Get" "$apiUrl/not-allowed" $researcherToken $null)
 
 # T7: malformed bearer token must be rejected.
 Test-Result "T7" "Invalid bearer token" 401 (Get-StatusCode "Post" "$apiUrl/applications" "not-a-jwt" $validBody)
 
 # Reminder of the end-to-end check that this script cannot see
 Write-Host ""
-Write-Host "Now check: the access-api window should log 'Published event' and 'Received event'."
+Write-Host "Now check: access-api should log 'Published event'. Use Kafka UI to inspect the event."
 if ($script:failedTests -gt 0) {
     Write-Host "$script:failedTests test(s) failed." -ForegroundColor Red
     exit 1

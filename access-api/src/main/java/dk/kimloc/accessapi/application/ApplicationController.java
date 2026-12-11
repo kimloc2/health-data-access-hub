@@ -1,45 +1,61 @@
 package dk.kimloc.accessapi.application;
 
 import java.util.UUID;
-
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
-import jakarta.validation.Valid;
-
-// REST endpoints for access applications (HTTP in, JSON out)
+// HTTP endpoints delegate business rules and database transactions to the service.
 @RestController
 public class ApplicationController {
 
-    // The service with the business logic
     private final ApplicationService applicationService;
 
-    // Constructor injection: Spring passes in the service
     public ApplicationController(ApplicationService applicationService) {
         this.applicationService = applicationService;
     }
 
-    // POST /applications - a researcher applies for access to a dataset
-    // @Valid checks the rules in SubmitApplicationRequest (400 if broken)
-    // @AuthenticationPrincipal gives us the already validated JWT
     @PostMapping("/applications")
     public ResponseEntity<ApplicationResponse> submit(
             @Valid @RequestBody SubmitApplicationRequest request,
             @AuthenticationPrincipal Jwt jwt) {
+        // The authenticated subject is the only trusted source of actor identity.
+        UUID applicationId = applicationService.submit(subject(jwt), request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new ApplicationResponse(applicationId, "SUBMITTED"));
+    }
 
-        // Who is calling? Taken from the token, never from the request body (cannot be faked)
-        String researcherSub = jwt.getSubject();
+    @GetMapping("/applications")
+    public ApplicationList ownApplications(@AuthenticationPrincipal Jwt jwt) {
+        return applicationService.ownApplications(subject(jwt));
+    }
 
-        // Save the application and its event
-        UUID applicationId = applicationService.submit(researcherSub, request.datasetId(), request.purpose());
+    @GetMapping("/applications/queue")
+    public ApplicationList queue(@AuthenticationPrincipal Jwt jwt) {
+        return applicationService.queue(subject(jwt));
+    }
 
-        // 201 Created with the new id
-        ApplicationResponse body = new ApplicationResponse(applicationId, "SUBMITTED");
-        return ResponseEntity.status(HttpStatus.CREATED).body(body);
+    @PostMapping("/applications/{id}/decision")
+    public ApplicationResponse decide(@PathVariable UUID id,
+            @Valid @RequestBody DecisionRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return applicationService.decide(id, subject(jwt), request);
+    }
+
+    private String subject(Jwt jwt) {
+        // Reject tokens without a usable subject rather than relying on database errors.
+        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()
+                || jwt.getSubject().length() > 100) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token subject");
+        }
+        return jwt.getSubject();
     }
 }
