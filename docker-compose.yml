@@ -19,6 +19,8 @@ services:
     volumes:
       # Named volume so data survives "docker compose down" (not "down -v")
       - postgres-data:/var/lib/postgresql/data
+      # Setup scripts that run once on a new, empty volume (creates workspace_db for workspace-service)
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # Docker marks the container healthy when Postgres accepts connections
       test: ["CMD-SHELL", "pg_isready -U healthhub -d healthhub"]

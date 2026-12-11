@@ -1,0 +1,2 @@
+# Scripts that run inside Linux containers must keep Linux line endings
+postgres/init/*.sql text eol=lf
