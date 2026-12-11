@@ -1,0 +1,90 @@
+# Reuse the K1 image with environment-specific configuration.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: access-api
+  namespace: health-hub
+spec:
+  replicas: 1
+  # The current outbox publisher is designed for one instance only.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: access-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: access-api
+        app.kubernetes.io/part-of: health-data-access-hub
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: access-api
+          image: health-hub/access-api:k1
+          # Minikube already has the image; do not pull it from a registry.
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SERVER_ADDRESS
+              value: "0.0.0.0"
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/healthhub
+            - name: SPRING_DATASOURCE_USERNAME
+              value: healthhub
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-auth
+                  key: password
+            - name: SPRING_KAFKA_BOOTSTRAPSERVERS
+              value: kafka:9092
+            # Validate the external issuer but fetch public keys via cluster DNS.
+            - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI
+              value: http://127.0.0.1:8181/realms/health-hub
+            - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI
+              value: http://keycloak:8080/realms/health-hub/protocol/openid-connect/certs
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          # Existing health endpoint checks application readiness.
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: access-api
+  namespace: health-hub
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: access-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
