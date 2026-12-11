@@ -44,3 +44,21 @@ container pause is not available. No test result is claimed before execution.
   integration and use a distinct M4 consumer group.
 - Keep unexpected database failures as 500; known conditional update conflict is 409.
 - No merge until shared event contracts and real end-to-end flow are verified.
+
+## CI handoff
+
+The M3 branch adds Maven Failsafe, so the standard `mvn verify` lifecycle
+includes ApplicationDatabaseIT. Running only `mvn test` omits this class.
+After integrating M3, the access-api CI job must run `bash mvnw -B verify`
+with Docker available and existing Compose prerequisites for the legacy
+context test. CI/workflow ownership remains with the release branch maintainer.
+The Angular job currently compiles the portal; this is not a frontend test suite.
+
+Additional MockMvc tests cover a rejected bearer token (mock decoder), actual
+realm role mapping, authenticated subject ownership with dual roles, missing
+period, officer submit denial and successful HTTP rejection. Real issuer,
+audience and cryptographic verification remain a separate check.
+
+Workspace ApplicationApproved version 1 input was compared with the M3
+producer: field names, UUIDs, version, correlation ID and UTC timestamps match
+by static inspection. This is not a running integration test.

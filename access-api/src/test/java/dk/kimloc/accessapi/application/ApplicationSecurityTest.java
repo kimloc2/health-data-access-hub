@@ -1,6 +1,10 @@
 package dk.kimloc.accessapi.application;
 
 import java.util.UUID;
+import java.util.List;
+import java.util.Map;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import dk.kimloc.accessapi.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -75,5 +79,81 @@ class ApplicationSecurityTest {
         mvc.perform(get("/not-allowed")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_researcher"))))
                 .andExpect(status().isForbidden());
+    }
+    private final String validSubmission = """
+            {"datasetId":"LAB-2025","purpose":"Research test",
+             "periodFrom":"2030-01-01T08:00:00Z","periodTo":"2030-02-01T08:00:00Z"}
+            """;
+
+    @Test
+    void malformedBearerTokenReturns401() throws Exception {
+        // Exercise the bearer authentication filter; the decoder rejects this token.
+        when(jwtDecoder.decode("invalid-token")).thenThrow(new BadJwtException("Invalid JWT"));
+        mvc.perform(post("/applications").header("Authorization", "Bearer invalid-token")
+                .contentType(MediaType.APPLICATION_JSON).content(validSubmission))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void researcherCanSubmitUsingRealmRole() throws Exception {
+        // Use the real Keycloak role converter instead of injecting Spring authorities.
+        Jwt decoded = Jwt.withTokenValue("researcher-token")
+                .header("alg", "RS256").subject("researcher-a")
+                .claim("realm_access", Map.of("roles", List.of("researcher"))).build();
+        when(jwtDecoder.decode("researcher-token")).thenReturn(decoded);
+        when(service.submit(eq("researcher-a"), any(SubmitApplicationRequest.class))).thenReturn(id);
+        mvc.perform(post("/applications").header("Authorization", "Bearer researcher-token")
+                .contentType(MediaType.APPLICATION_JSON).content(validSubmission))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.status").value("SUBMITTED"));
+        verify(service).submit(eq("researcher-a"), any(SubmitApplicationRequest.class));
+    }
+
+    @Test
+    void missingPeriodReturns400BeforeServiceCall() throws Exception {
+        mvc.perform(post("/applications")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_researcher")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"datasetId\":\"LAB-2025\",\"purpose\":\"Research\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void officerCannotSubmitWithoutResearcherRole() throws Exception {
+        mvc.perform(post("/applications")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_case_officer")))
+                .contentType(MediaType.APPLICATION_JSON).content(validSubmission))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void dualRoleOwnListUsesAuthenticatedSubject() throws Exception {
+        when(service.ownApplications("researcher-a"))
+                .thenReturn(new ApplicationList(List.of(), 100, false));
+        // A caller-supplied identity cannot replace the JWT subject.
+        mvc.perform(get("/applications").param("researcherSub", "someone-else")
+                .with(jwt().jwt(token -> token.subject("researcher-a"))
+                    .authorities(new SimpleGrantedAuthority("ROLE_researcher"),
+                                 new SimpleGrantedAuthority("ROLE_case_officer"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.limit").value(100));
+        verify(service).ownApplications("researcher-a");
+        verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void officerCanRejectApplication() throws Exception {
+        when(service.decide(eq(id), eq("officer"), any(DecisionRequest.class)))
+                .thenReturn(new ApplicationResponse(id, "REJECTED"));
+        mvc.perform(post("/applications/{id}/decision", id)
+                .with(jwt().jwt(token -> token.subject("officer"))
+                    .authorities(new SimpleGrantedAuthority("ROLE_case_officer")))
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
     }
 }
