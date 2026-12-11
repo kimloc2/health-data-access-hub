@@ -40,10 +40,11 @@ container pause is not available. No test result is claimed before execution.
 - Add remaining HTTP success/validation cases.
 - Build a new versioned M3 image; do not reuse k1.
 - Verify deployment and update Angular only after backend test gate passes.
-- Coordinate with Workspace service: remove old logging-only consumer at
-  integration and use a distinct M4 consumer group.
+- Old logging-only access-api consumer removed. Workspace Service owns
+  provisioning with its independent consumer group. Verify after integration.
 - Keep unexpected database failures as 500; known conditional update conflict is 409.
-- No merge until shared event contracts and real end-to-end flow are verified.
+- Merge into the integration branch for CI; do not merge to main or release
+  until the shared event contract and real end-to-end flow are verified.
 
 ## CI handoff
 

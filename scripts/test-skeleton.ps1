@@ -93,7 +93,7 @@ Test-Result "T7" "Invalid bearer token" 401 (Get-StatusCode "Post" "$apiUrl/appl
 
 # Reminder of the end-to-end check that this script cannot see
 Write-Host ""
-Write-Host "Now check: the access-api window should log 'Published event' and 'Received event'."
+Write-Host "Now check: access-api should log 'Published event'. Use Kafka UI to inspect the event."
 if ($script:failedTests -gt 0) {
     Write-Host "$script:failedTests test(s) failed." -ForegroundColor Red
     exit 1
