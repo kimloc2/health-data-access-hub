@@ -5,7 +5,8 @@ import Keycloak from 'keycloak-js';
 export class AuthService {
   // A public browser client never contains a client secret.
   private readonly keycloak = new Keycloak({
-    url: 'http://127.0.0.1:8181',
+    // Match the issuer configured in the local Compose access-api.
+    url: 'http://localhost:8180',
     realm: 'health-hub',
     clientId: 'hub-portal'
   });
