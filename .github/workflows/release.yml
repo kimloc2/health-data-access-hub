@@ -76,4 +76,12 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" --title "${{ github.ref_name }}" --generate-notes
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          # A tag with a dash (for example v0.1.0-rc.1) is a test version, so mark it as pre-release
+          if [[ "$TAG" == *-* ]]; then
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --generate-notes --prerelease
+          else
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --generate-notes
+          fi
