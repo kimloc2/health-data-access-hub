@@ -1,27 +1,46 @@
 # M3 verification status
 
-M3.2-M3.6 source and initial M3.7 unit/MVC tests are committed but not compiled or executed.
-M3.1 migration is not verified. Do not start frontend integration yet.
+Source, unit tests and integration tests are committed; none of the new M3
+code has been compiled or executed yet. No green status is claimed.
+Keep Angular integration gated on M3.1-M3.7 verification.
 
-## Run on a machine with Java 21 and Maven Wrapper
+## Run without Docker (from access-api)
 
-From access-api:
 ```powershell
 .\mvnw.cmd "-Dtest=ApplicationServiceTest,ApplicationSecurityTest,OutboxPublisherTest" test
 ```
 
-These tests do not require a live broker or database. They do not prove rollback,
-migration correctness, real JWT verification, or recovery after a real Kafka outage.
-The existing context test still uses the local infrastructure.
+These tests check business rules, HTTP role rules, and simulated synchronous
+and asynchronous Kafka send failures. Mock JWTs do not verify signatures.
+
+## Run with Docker (from access-api)
+
+```powershell
+.\mvnw.cmd "-Dtest=ApplicationDatabaseIT" test
+```
+
+The tests start disposable PostgreSQL 17 and, for the broker-outage test,
+Apache Kafka 4.1 containers. They never use the demo database or cluster.
+The V1-to-V2 migration and legacy row are checked during setup. Test methods
+exercise approval, rejection, ownership isolation, constraints, real rollback,
+concurrent decisions, and actual broker pause/recovery with a real consumer.
+The real broker test may need adjustments for Docker environments where
+container pause is not available. No test result is claimed before execution.
+
+## Fixed in review
+- Synchronous Kafka exceptions are handled; the event stays pending.
+- Outbox ordering now includes event ID as a tie-breaker. Single replica only.
+- Legacy PowerShell smoke fixtures T5 and T6 match the new API.
+- Kafka error logs omit the exception message and event payload.
 
 ## Remaining
-- Verify V1-to-V2 migration and constraints in isolated PostgreSQL.
-- Add actual PostgreSQL rollback and concurrent update integration tests.
-- Verify actual Kafka outage and recovery; simulated send failure is only a unit test.
-- Refresh the existing smoke script for required period fields and the changed T6 endpoint.
-- Test real Keycloak tokens, own-data isolation and both decision outcomes.
-- Build a new image and verify Kubernetes before frontend integration.
-- Keep the existing logging-only consumer until coordinating M4 cutover;
-  Workspace must use a distinct group. Remove the old consumer during integration.
-- Unexpected database integrity errors remain 500, not blanket 409.
-  Conditional update conflicts are explicitly 409.
+- Compile all M3 code and execute tests; investigate failures.
+- Verify real Keycloak tokens and role conversion, including invalid issuer,
+  audience and expiry, using the existing realm.
+- Add remaining HTTP success/validation cases.
+- Build a new versioned M3 image; do not reuse k1.
+- Verify deployment and update Angular only after backend test gate passes.
+- Coordinate with Workspace service: remove old logging-only consumer at
+  integration and use a distinct M4 consumer group.
+- Keep unexpected database failures as 500; known conditional update conflict is 409.
+- No merge until shared event contracts and real end-to-end flow are verified.

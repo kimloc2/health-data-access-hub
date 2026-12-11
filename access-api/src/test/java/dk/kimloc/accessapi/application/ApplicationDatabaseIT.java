@@ -4,6 +4,20 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.time.Duration;
+import java.util.Properties;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.testcontainers.DockerClientFactory;
+import org.testcontainers.kafka.KafkaContainer;
+import dk.kimloc.accessapi.outbox.OutboxPublisher;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -262,5 +276,99 @@ class ApplicationDatabaseIT {
         assertThrows(DataAccessException.class, () -> jdbc.update("""
                 UPDATE access_application SET period_to = period_from WHERE id = ?
                 """, id));
+    }
+    @Test
+    void committedDecisionSurvivesRealBrokerOutage() throws Exception {
+        // Start a separate real broker. Pausing it simulates unavailability without
+        // changing its advertised address or deleting its data.
+        try (KafkaContainer kafka = new KafkaContainer("apache/kafka:4.1.0")) {
+            kafka.start();
+            String bootstrap = kafka.getBootstrapServers();
+            String topic = "access.events";
+            try (Admin admin = Admin.create(Map.of("bootstrap.servers", bootstrap))) {
+                admin.createTopics(List.of(new NewTopic(topic, 1, (short) 1)))
+                        .all().get(20, TimeUnit.SECONDS);
+            }
+
+            Map<String, Object> producerProperties = Map.of(
+                    "bootstrap.servers", bootstrap,
+                    "key.serializer", StringSerializer.class,
+                    "value.serializer", StringSerializer.class,
+                    "acks", "all",
+                    "enable.idempotence", true,
+                    "max.block.ms", 5000,
+                    "request.timeout.ms", 3000,
+                    "delivery.timeout.ms", 8000);
+            var factory = new DefaultKafkaProducerFactory<String, String>(producerProperties);
+            try {
+                var publisher = new OutboxPublisher(jdbc, new KafkaTemplate<>(factory));
+                UUID id = submit("researcher");
+                publisher.publishPendingEvents();
+                assertEquals(1, count("""
+                        SELECT count(*) FROM outbox_event
+                        WHERE aggregate_id = ? AND published_at IS NOT NULL
+                        """, id));
+
+                var docker = DockerClientFactory.instance().client();
+                docker.pauseContainerCmd(kafka.getContainerId()).exec();
+                try {
+                    // The decision must commit even when no Kafka broker can answer.
+                    service.decide(id, "officer", approve());
+                    publisher.publishPendingEvents();
+                    assertEquals("APPROVED", status(id));
+                    assertEquals(1, count("SELECT count(*) FROM application_audit WHERE application_id = ?", id));
+                    assertEquals(1, pendingApproval(id));
+                } finally {
+                    docker.unpauseContainerCmd(kafka.getContainerId()).exec();
+                }
+
+                // Retry using the same publisher and persisted event, not a new approval.
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
+                while (pendingApproval(id) != 0 && System.nanoTime() < deadline) {
+                    publisher.publishPendingEvents();
+                    if (pendingApproval(id) != 0) {
+                        Thread.sleep(500);
+                    }
+                }
+                assertEquals(0, pendingApproval(id));
+                assertEquals(1, count("""
+                        SELECT count(*) FROM outbox_event WHERE aggregate_id = ?
+                          AND event_type = 'ApplicationApproved' AND published_at IS NOT NULL
+                        """, id));
+
+                // Verify a real consumer can read the approval, not just a DB flag.
+                // Duplicates are permitted because delivery is at least once.
+                Properties consumerProperties = new Properties();
+                consumerProperties.put("bootstrap.servers", bootstrap);
+                consumerProperties.put("key.deserializer", StringDeserializer.class.getName());
+                consumerProperties.put("value.deserializer", StringDeserializer.class.getName());
+                consumerProperties.put("enable.auto.commit", "false");
+                try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProperties)) {
+                    TopicPartition partition = new TopicPartition(topic, 0);
+                    consumer.assign(List.of(partition));
+                    consumer.seekToBeginning(List.of(partition));
+                    boolean received = false;
+                    long readDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+                    while (!received && System.nanoTime() < readDeadline) {
+                        for (var record : consumer.poll(Duration.ofMillis(500))) {
+                            if (id.toString().equals(record.key())
+                                    && record.value().contains("ApplicationApproved")) {
+                                received = true;
+                            }
+                        }
+                    }
+                    assertTrue(received, "The committed approval must reach Kafka after recovery");
+                }
+            } finally {
+                factory.destroy();
+            }
+        }
+    }
+
+    private int pendingApproval(UUID id) {
+        return count("""
+                SELECT count(*) FROM outbox_event WHERE aggregate_id = ?
+                  AND event_type = 'ApplicationApproved' AND published_at IS NULL
+                """, id);
     }
 }
