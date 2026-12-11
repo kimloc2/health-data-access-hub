@@ -63,3 +63,8 @@ on new submissions; an optional future migration can enforce NOT NULL after
 legacy records are resolved. Database constraints complement, but do not replace,
 the transaction and authorization logic in later stages. The audit table is not
 immutable against privileged database users.
+
+The audit schema stores only one terminal decision per application. Rejected
+attempts (403), expiration and revocation are outside its scope; these require
+separate security logging and/or a later audit migration. Never treat this
+schema as a comprehensive security audit trail.
