@@ -1,5 +1,7 @@
 # Health Data Access Hub
 
+[![CI](https://github.com/kimloc2/health-data-access-hub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kimloc2/health-data-access-hub/actions/workflows/ci.yml)
+
 ## Purpose
 
 A small reference implementation of how a national health data hub can handle
@@ -60,9 +62,21 @@ The HTTP test script exits with code 1 if any assertion fails and checks
 that unlisted endpoints and malformed tokens are rejected. Kafka delivery
 and consumer processing still require separate verification.
 
+## CI/CD
+
+- **CI** (`.github/workflows/ci.yml`): every push and pull request builds and tests
+  access-api (unit and integration tests), workspace-service (Testcontainers) and the
+  Angular portal in parallel. JUnit reports are kept as artifacts when a job fails.
+- **Release** (`.github/workflows/release.yml`): a tag such as `v0.1.0` runs the full CI
+  again, then publishes versioned Docker images to GitHub Container Registry
+  (`ghcr.io/kimloc2/health-hub-<service>`) and creates a GitHub Release with notes.
+  Tags with a suffix (for example `v0.1.0-rc.1`) are marked as pre-release.
+- **Dependabot** (`.github/dependabot.yml`): weekly update pull requests for
+  GitHub Actions, Maven, npm and Docker base images; each one is checked by CI.
+
 ## Next steps
 
 - Approval flow with separation of duties and an audit log
 - Workspace provisioning in its own service with retry, dead letter topic and idempotency
-- Correlation id through all layers, CI with GitHub Actions
+- Correlation id through all layers
 - Kafka secured with SASL/OAUTHBEARER

@@ -61,6 +61,18 @@ jobs:
         if: failure()
         run: docker compose logs --tail=200
 
+      # On failure, keep the JUnit reports for 7 days so they can be downloaded from the run page
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: access-api-test-reports
+          path: |
+            access-api/target/surefire-reports/
+            access-api/target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Job 2: workspace-service tests start their own Postgres and Kafka with Testcontainers
   workspace-service:
     name: workspace-service (Java 21)
@@ -83,6 +95,16 @@ jobs:
       - name: Run tests
         working-directory: workspace-service
         run: bash mvnw -B test
+
+      # On failure, keep the JUnit reports for 7 days so they can be downloaded from the run page
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-service-test-reports
+          path: workspace-service/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Job 3: the Angular portal must compile
   frontend:
