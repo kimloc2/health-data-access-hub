@@ -10,6 +10,8 @@ on:
   pull_request:
   # Manual start from the GitHub "Actions" tab
   workflow_dispatch:
+  # The release pipeline reuses this file, so a release is only built after green tests
+  workflow_call:
 
 # The pipeline only needs to read the code (least privilege)
 permissions:
@@ -94,7 +96,7 @@ jobs:
         with:
           node-version: "22"
 
-      # Install the npm packages (no lock file is committed yet, so npm install instead of npm ci)
+      # Install the npm packages (no lock file exists yet, so npm install instead of npm ci)
       - name: Install packages
         working-directory: frontend
         run: npm install --no-audit --no-fund

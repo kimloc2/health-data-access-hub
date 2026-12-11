@@ -1,0 +1,79 @@
+# Release pipeline: a version tag (for example v0.1.0) becomes tested, versioned Docker images
+# on GitHub Container Registry (ghcr.io) plus a GitHub Release with notes.
+name: Release
+
+# Runs only when a tag that starts with "v" is pushed
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+
+  # Step 1: run the full CI pipeline again; nothing is released if a test fails
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # Step 2: build and publish one Docker image per backend service
+  images:
+    name: image ${{ matrix.service }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Read the code and write packages (images) to ghcr.io, nothing else
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        # Each folder has its own Dockerfile
+        service: [access-api, workspace-service]
+    steps:
+      # Get the code of the tagged commit
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      # Log in to ghcr.io with the short-lived token GitHub creates for this run (no stored secret)
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Work out image name, tags (version and commit) and standard labels
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/health-hub-${{ matrix.service }}
+          tags: |
+            type=ref,event=tag
+            type=sha
+
+      # Build the image from the service folder and push it
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Step 3: create the GitHub Release page with automatic notes from commits
+  github-release:
+    name: GitHub Release
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Creating a release needs write access to the repository contents
+    permissions:
+      contents: write
+    steps:
+      # The GitHub CLI is pre-installed on the runner
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" --title "${{ github.ref_name }}" --generate-notes

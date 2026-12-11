@@ -1,0 +1,8 @@
+# Keep the build context limited to Maven source and configuration
+**
+!pom.xml
+!mvnw
+!.mvn/
+!.mvn/**
+!src/
+!src/**
