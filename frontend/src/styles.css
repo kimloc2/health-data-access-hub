@@ -48,3 +48,9 @@ footer { color: #536b7d; font-size: 12px; }
 footer { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 footer details { max-width: 240px; }
 footer summary { cursor: pointer; }
+
+/* Keep the date inputs and decision controls consistent with the existing form. */
+input[type=date] { font: inherit; border: 1px solid #8da3b2; border-radius: 6px; padding: 10px; max-width: 100%; color: #172f42; background: white; }
+.application-row { border-top: 1px solid #dfe7ed; padding: 16px 0; overflow-wrap: anywhere; }
+.decision-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.receipt label { display: block; margin: 12px 0 6px; }

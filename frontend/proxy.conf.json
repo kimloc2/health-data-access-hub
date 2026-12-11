@@ -1,5 +1,13 @@
 {
+  "/datasets": {
+    "target": "http://127.0.0.1:8081",
+    "secure": false
+  },
   "/applications": {
+    "target": "http://127.0.0.1:8081",
+    "secure": false
+  },
+  "/applications/**": {
     "target": "http://127.0.0.1:8081",
     "secure": false
   },

@@ -3,7 +3,7 @@
   <div class="account">
     @if (signedIn()) {
       <span>{{ username() }}</span>
-      <button class="secondary" type="button" (click)="logout()">Log ud</button>
+      <button class="secondary" type="button" [disabled]="busy()" (click)="logout()">Log ud</button>
     } @else {
       <button class="secondary" type="button" [disabled]="!authReady()" (click)="login()">Log ind</button>
     }
@@ -11,96 +11,123 @@
 </header>
 <div class="layout">
   <aside>
-    <p class="nav-label">{{ officer() ? 'SAGSBEHANDLERPORTAL' : 'FORSKERPORTAL' }}</p>
+    <p class="nav-label">ADGANGSPORTAL</p>
     <nav aria-label="Portal">
-      @if (officer()) {
-        <a href="#review">Ansøgninger til behandling</a>
-      } @else {
-        <a href="#overview">Overblik</a>
+      @if (researcher()) {
         <a href="#datasets">Datasæt</a>
         <a href="#application">Ny ansøgning</a>
         <a href="#my-applications">Mine ansøgninger</a>
       }
+      @if (officer()) { <a href="#review">Sagsbehandling</a> }
     </nav>
     <p class="aside-note">Kun fiktive testdata. Ingen patientoplysninger.</p>
   </aside>
   <main>
-    @if (officer()) {
-      <section id="review">
-        <p class="eyebrow">SAGSBEHANDLING</p>
-        <h1>Ansøgninger til behandling</h1>
-        <p class="muted">Her skal sagsbehandlere gennemgå forskningsformål og træffe afgørelser.</p>
-        <div class="card">
-          <h2>Afventer behandling</h2>
-          <p class="notice">Funktionen er planlagt til M3. Backend har endnu ikke et endpoint til at hente ansøgninger eller registrere afgørelser.</p>
-          <p class="muted">Ingen ansøgningsliste eller godkendelsesknapper vises, før funktionerne er implementeret.</p>
-        </div>
-      </section>
-    } @else {
-    <section id="overview">
+    <section>
       <p class="eyebrow">DATAADGANG</p>
       <h1>Forskningsansøgninger</h1>
-      <p class="muted">Vælg et datasæt, beskriv dit forskningsformål og send din ansøgning.</p>
-      <div class="status-row">
-        <article class="card status-card"><small>Mine aktive adgange</small><strong>—</strong><span>Endnu ikke tilgængelig</span></article>
-        <article class="card status-card"><small>Datasæt i demo</small><strong>2</strong><span>Lokalt katalog</span></article>
-        <article class="card status-card"><small>Din adgang</small><strong>{{ signedIn() ? (researcher() ? 'Forsker' : 'Ikke forsker') : 'Gæst' }}</strong><span>Keycloak</span></article>
-      </div>
-    </section>
-    <section id="datasets">
-      <h2>Tilgængelige datasæt</h2>
-      <p class="muted">Demokatalog baseret på databasens to testdatasæt. Endnu ikke hentet via API.</p>
-      <div class="dataset-grid">
-        @for (dataset of datasets; track dataset.id) {
-          <article class="card dataset-card">
-            <span class="tag">{{ dataset.id }}</span>
-            <h3>{{ dataset.name }}</h3>
-            <p class="muted">Kilde: {{ dataset.source }}</p>
-            <p>Fiktive, pseudonymiserede data</p>
-            <button type="button" class="outline" (click)="selectDataset(dataset.id)">Vælg datasæt</button>
-          </article>
-        }
-      </div>
-    </section>
-    <section id="application" class="card form-card">
-      <h2>Ny ansøgning</h2>
-      @if (!signedIn()) { <p class="notice">Log ind som forsker for at sende en ansøgning.</p> }
-      @if (signedIn() && !researcher()) { <p class="notice">Din konto har ikke forskerrollen. Godkendelsesfunktionen kommer senere.</p> }
-      <form (ngSubmit)="submit()">
-        <label for="dataset">Datasæt</label>
-        <select id="dataset" name="dataset" [(ngModel)]="datasetId" [disabled]="busy()">
-          @for (dataset of datasets; track dataset.id) { <option [value]="dataset.id">{{ dataset.id }} – {{ dataset.name }}</option> }
-        </select>
-        <label for="purpose">Forskningsformål</label>
-        <textarea id="purpose" name="purpose" [(ngModel)]="purpose" maxlength="1000" required rows="5" [disabled]="busy()" placeholder="Beskriv dit fiktive forskningsprojekt"></textarea>
-        <small class="muted">{{ purpose.length }} / 1000 tegn</small>
-        <button type="submit" [disabled]="!signedIn() || !researcher() || busy() || !purpose.trim()">{{ busy() ? 'Sender…' : 'Indsend ansøgning' }}</button>
-      </form>
-      @if (result(); as receipt) {
-        <div class="receipt" role="status"><strong>Ansøgning modtaget</strong><p>Status: {{ receipt.status }}</p><p>ID: {{ receipt.id }}</p></div>
-      }
-    </section>
-    <section id="my-applications" class="card">
-      <h2>Mine ansøgninger</h2>
       @if (!signedIn()) {
-        <p class="notice">Log ind for at indsende en ansøgning.</p>
+        <p class="notice">Log ind via Keycloak for at se datasæt og ansøgninger.</p>
       } @else {
-        <p class="muted">Den fulde historik og aktuelle status kræver GET /applications i M3.</p>
-        @if (result(); as receipt) {
-          <div class="receipt" role="status">
-            <strong>Seneste kvittering i denne session</strong>
-            <p>ID: {{ receipt.id }}</p>
-            <p>Status ved indsendelse: {{ receipt.status }}</p>
-          </div>
-        } @else {
-          <p>Ingen kvittering i denne session. Dette er ikke en kontrol af din ansøgningshistorik.</p>
-        }
+        <p>Roller: {{ researcher() ? 'Forsker' : '' }} {{ officer() ? 'Sagsbehandler' : '' }}</p>
+        @if (!researcher() && !officer()) { <p class="notice">Din konto har ingen portalrolle.</p> }
+        <button type="button" class="outline" [disabled]="busy() || loading()" (click)="refresh()">Opdatér</button>
+      }
+      @if (loading()) { <p role="status">Henter data…</p> }
+      @if (loadError()) { <p class="error" role="alert">{{ loadError() }}</p> }
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (uncertain()) {
+        <button type="button" class="outline" [disabled]="loading() || busy() || !!loadError()" (click)="acknowledgeUncertainty()">Jeg har kontrolleret resultatet</button>
+      }
+      @if (result(); as receipt) {
+        <div class="receipt" role="status"><strong>{{ formatStatus(receipt.status) }}</strong><p>Bekræftet af API. ID: {{ receipt.id }}</p></div>
       }
     </section>
+    @if (researcher()) {
+      <section id="datasets">
+        <h2>Tilgængelige datasæt</h2>
+        @if (datasets(); as catalogue) {
+          <div class="dataset-grid">
+            @for (dataset of catalogue; track dataset.id) {
+              <article class="card dataset-card">
+                <span class="tag">{{ dataset.id }}</span>
+                <h3>{{ dataset.name }}</h3>
+                <p class="muted">Kilde: {{ dataset.spoke }}</p>
+                <button type="button" class="outline" [disabled]="busy() || loading()" (click)="selectDataset(dataset.id)">Vælg datasæt</button>
+              </article>
+            } @empty { <p>Ingen datasæt fundet.</p> }
+          </div>
+        } @else { <p class="muted">Kataloget er ikke indlæst.</p> }
+      </section>
+      <section id="application" class="card form-card">
+        <h2>Ny ansøgning</h2>
+        <form (ngSubmit)="submit()">
+          <label for="dataset">Datasæt</label>
+          <select id="dataset" name="dataset" [(ngModel)]="datasetId" required [disabled]="busy() || loading()">
+            @for (dataset of datasets() ?? []; track dataset.id) { <option [value]="dataset.id">{{ dataset.id }} – {{ dataset.name }}</option> }
+          </select>
+          <label for="purpose">Forskningsformål</label>
+          <textarea id="purpose" name="purpose" [(ngModel)]="purpose" required maxlength="1000" rows="4" [disabled]="busy()"></textarea>
+          <label for="periodFrom">Fra dato (00:00 UTC)</label>
+          <input id="periodFrom" name="periodFrom" type="date" [(ngModel)]="periodFrom" required [disabled]="busy()">
+          <label for="periodTo">Til dato (00:00 UTC, eksklusiv)</label>
+          <input id="periodTo" name="periodTo" type="date" [(ngModel)]="periodTo" required [disabled]="busy()">
+          <button type="submit" [disabled]="busy() || loading() || uncertain() || !datasetId || !purpose.trim() || !periodFrom || !periodTo">Indsend ansøgning</button>
+        </form>
+      </section>
+      <section id="my-applications" class="card">
+        <h2>Mine ansøgninger</h2>
+        @if (own(); as applications) {
+          @if (applications.truncated) { <p class="notice">Viser de første {{ applications.limit }} resultater.</p> }
+          @for (application of applications.items; track application.id) {
+            <article class="application-row">
+              <strong>{{ application.datasetId }} · {{ formatStatus(application.status) }}</strong>
+              <p>{{ application.purpose }}</p>
+              <small>ID: {{ application.id }}</small>
+              @if (application.validUntil) { <p>Godkendt til: {{ application.validUntil }}</p> }
+              @if (application.decisionReason) { <p>Begrundelse: {{ application.decisionReason }}</p> }
+              @if (application.status === 'APPROVED') { <p class="muted">Godkendelse er ikke en bekræftelse på, at Workspace er klar.</p> }
+            </article>
+          } @empty { <p>Du har ingen ansøgninger.</p> }
+        } @else { <p class="muted">Ansøgningslisten er ikke indlæst.</p> }
+      </section>
     }
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (officer()) {
+      <section id="review" class="card">
+        <h2>Ansøgninger til behandling</h2>
+        @if (queue(); as applications) {
+          @if (applications.truncated) { <p class="notice">Viser de første {{ applications.limit }} resultater.</p> }
+          @for (application of applications.items; track application.id) {
+            <article class="application-row">
+              <strong>{{ application.datasetId }} · {{ formatStatus(application.status) }}</strong>
+              <p>{{ application.purpose }}</p>
+              <small>ID: {{ application.id }}</small>
+              <p>Periode: {{ application.periodFrom ?? 'Ikke angivet' }} – {{ application.periodTo ?? 'Ikke angivet' }}</p>
+              <button type="button" class="outline" [disabled]="busy() || loading() || uncertain()" (click)="selectApplication(application)">Behandl ansøgning</button>
+            </article>
+          } @empty { <p>Ingen ansøgninger afventer behandling.</p> }
+        } @else { <p class="muted">Arbejdskøen er ikke indlæst.</p> }
+        @if (selected(); as application) {
+          <div class="receipt">
+            <h3>Afgørelse: {{ application.datasetId }}</h3>
+            <p>ID: {{ application.id }}</p>
+            <label for="reason">Begrundelse</label>
+            <textarea id="reason" [(ngModel)]="reason" maxlength="1000" rows="3" [disabled]="busy()"></textarea>
+            <label for="expiry">Godkendt til (00:00 UTC, eksklusiv)</label>
+            <input id="expiry" type="date" [(ngModel)]="validUntil" [disabled]="busy()">
+            @if (!application.periodFrom || !application.periodTo) {
+              <p class="notice">Ældre ansøgning uden periode kan kun afvises.</p>
+            }
+            <div class="decision-actions">
+              <button type="button" [disabled]="busy() || loading() || uncertain() || !reason.trim() || !validUntil || !application.periodFrom || !application.periodTo" (click)="decide('APPROVED')">Godkend</button>
+              <button type="button" class="outline" [disabled]="busy() || loading() || uncertain() || !reason.trim()" (click)="decide('REJECTED')">Afvis</button>
+            </div>
+          </div>
+        }
+      </section>
+    }
     <footer>
-      <span>Version F1 · Lokalt læringsmiljø</span>
+      <span>Version M3 · Lokalt læringsmiljø</span>
       <details>
         <summary>Teknisk status</summary>
         <p>API: <strong [class.up]="health() === 'UP'">{{ health() }}</strong></p>
